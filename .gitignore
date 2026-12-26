@@ -1,0 +1,5 @@
+__pycache__/
+*.log
+steals.csv
+niet_gekoppeld.csv
+vergeleken.json
