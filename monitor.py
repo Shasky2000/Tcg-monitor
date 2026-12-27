@@ -57,6 +57,9 @@ SOLD_OUT_COLOR = 0x808080  # grijs
 # 5 pagina's = laatste ~60 producten per bron gecontroleerd.
 MAX_PAGES = 5
 
+# Meer "uitverkocht" dan dit in 1 run is vrijwel zeker een fout, geen verkoop.
+MAX_SOLD_OUT = 25
+
 # Pauze (in seconden) tussen Discord-berichten, om de rate limit van Discord
 # (~5 berichten per 2 seconden per webhook) niet te raken.
 DISCORD_SEND_DELAY = 1.2
@@ -127,7 +130,8 @@ def fetch_all_products_for_source(source: dict, max_pages: int = 5):
     for page_num in range(1, max_pages + 1):
         products = fetch_products_from_page(source["url"], page_num)
         if not products:
-            complete = True
+            # Lege pagina = winkel gaf niets terug (blokkade/onderhoud), NIET "alles verkocht".
+            logger.warning(f"{source['name']}: pagina {page_num} gaf geen producten.")
             break
 
         new_on_this_page = [p for p in products if p["id"] not in seen_ids_this_run]
@@ -379,7 +383,10 @@ def main():
             if source_name in complete_sources:
                 sold_products.append({"id": pid, **info})
 
-        if sold_products:
+        if len(sold_products) > MAX_SOLD_OUT:
+            logger.warning(f"{len(sold_products)} tegelijk 'verdwenen': waarschijnlijk een ophaalfout, niets gemeld.")
+            complete_sources = set()  # en niets uit het geheugen halen
+        elif sold_products:
             logger.info(f"{len(sold_products)} product(en) niet meer gevonden (uitverkocht/verdwenen), melden...")
             for p in sold_products:
                 send_discord_message(p, sold_out=True)
